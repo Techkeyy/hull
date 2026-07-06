@@ -1,0 +1,37 @@
+{
+  "name": "hull",
+  "version": "0.1.0",
+  "description": "HULL — the safety checkpoint AI coding agents call before installing any package. Catches hallucinated, typosquatted, and malicious packages (slopsquatting) in under a second.",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "corpus": "tsx src/scripts/build-corpus.ts"
+  },
+  "keywords": [
+    "security",
+    "slopsquatting",
+    "typosquatting",
+    "supply-chain",
+    "mcp",
+    "npm"
+  ],
+  "author": "Techkeyy",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "express": "^5.2.1",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.1.0",
+    "npm-high-impact": "^1.13.0",
+    "tsx": "^4.23.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.10"
+  }
+}
