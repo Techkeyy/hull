@@ -7,6 +7,12 @@ import { loadCorpus } from "./engine/corpus.js";
 import { getStats, recordCheck } from "./stats.js";
 import type { CheckResult } from "./types.js";
 
+try {
+  process.loadEnvFile(); // .env in cwd, if present
+} catch {
+  // no .env — env comes from the host
+}
+
 const PORT = Number(process.env.PORT ?? 8402);
 
 const corpusSize = loadCorpus();
@@ -17,24 +23,14 @@ function record(results: CheckResult[]): void {
   recordCheck(results.length, results.filter((r) => FLAGGED.has(r.verdict)).length);
 }
 
-/**
- * Payment gate seam.
- *
- * OKX Agent-to-MCP pay-per-call integration (OKX Payment SDK) wraps here once
- * the ASP onboarding gives us credentials. Until then HULL_PAYMENT_MODE=off
- * keeps the service open for local testing.
- */
-function paymentGate(req: express.Request, res: express.Response, next: express.NextFunction): void {
-  const mode = process.env.HULL_PAYMENT_MODE ?? "off";
-  if (mode === "off") return next();
-  // TODO(okx): verify payment proof per OKX Payment SDK docs; 402 on failure
-  res.status(402).json({ error: "payment required" });
-}
+import { buildPaymentGate, paymentsEnabled } from "./payment.js";
 
-function buildMcpServer(): McpServer {
-  const server = new McpServer({ name: "hull", version: "0.1.0" });
+type McpMode = "check" | "audit";
 
-  server.registerTool(
+function buildMcpServer(mode: McpMode): McpServer {
+  const server = new McpServer({ name: mode === "check" ? "hull" : "hull-audit", version: "0.1.0" });
+
+  if (mode === "check") server.registerTool(
     "check_package",
     {
       title: "Check a package before installing it",
@@ -55,7 +51,7 @@ function buildMcpServer(): McpServer {
     },
   );
 
-  server.registerTool(
+  if (mode === "audit") server.registerTool(
     "check_manifest",
     {
       title: "Scan a whole dependency manifest",
@@ -81,28 +77,49 @@ function buildMcpServer(): McpServer {
 const app = express();
 app.use(express.json({ limit: "1mb" }));
 
-// MCP endpoint — stateless: fresh server+transport per request
-app.post("/mcp", paymentGate, async (req, res) => {
-  const server = buildMcpServer();
-  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
-  res.on("close", () => {
-    transport.close();
-    server.close();
-  });
-  try {
-    await server.connect(transport);
-    await transport.handleRequest(req, res, req.body);
-  } catch (err) {
-    console.error("[hull] mcp error:", err);
-    if (!res.headersSent) res.status(500).json({ error: "internal error" });
-  }
-});
-app.get("/mcp", (_req, res) => {
-  res.status(405).json({ error: "POST only (stateless streamable HTTP)" });
-});
+async function main(): Promise<void> {
+  // OKX x402 gate in front of /mcp — 402-challenges unpaid calls, verifies
+  // PAYMENT-SIGNATURE replays via the OKX facilitator, settles on X Layer
+  const gate = await buildPaymentGate();
+  if (gate) app.use(gate);
 
-// Plain REST for demos, curl, and the landing page
-app.get("/v1/check/:registry/:name{/*splat}", paymentGate, async (req, res) => {
+  // MCP endpoints — stateless: fresh server+transport per request.
+  // /mcp = check_package (0.02 USDT), /audit/mcp = check_manifest (0.20 USDT)
+  const mcpHandler = (mode: McpMode): express.RequestHandler => async (req, res) => {
+    const server = buildMcpServer(mode);
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    res.on("close", () => {
+      transport.close();
+      server.close();
+    });
+    try {
+      await server.connect(transport);
+      await transport.handleRequest(req, res, req.body);
+    } catch (err) {
+      console.error("[hull] mcp error:", err);
+      if (!res.headersSent) res.status(500).json({ error: "internal error" });
+    }
+  };
+  app.post("/mcp", mcpHandler("check"));
+  app.post("/audit/mcp", mcpHandler("audit"));
+  for (const path of ["/mcp", "/audit/mcp"]) {
+    app.get(path, (_req, res) => {
+      res.status(405).json({ error: "POST only (stateless streamable HTTP)" });
+    });
+  }
+
+  registerFreeRoutes();
+
+  app.listen(PORT, () => {
+    console.log(
+      `[hull] listening on :${PORT}  (payments: ${paymentsEnabled() ? "ON — x402/X Layer" : "off"})`,
+    );
+  });
+}
+
+// Plain REST for demos, curl, and the landing page — free tier
+function registerFreeRoutes(): void {
+  app.get("/v1/check/:registry/:name{/*splat}", async (req, res) => {
   try {
     const { registry } = req.params as { registry: string };
     if (registry !== "npm") return res.status(400).json({ error: "only npm supported in MVP" });
@@ -118,21 +135,23 @@ app.get("/v1/check/:registry/:name{/*splat}", paymentGate, async (req, res) => {
   }
 });
 
-app.post("/v1/manifest", paymentGate, async (req, res) => {
-  try {
-    const manifest = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
-    const report = await checkManifest("npm", manifest);
-    record(report.results);
-    res.json(report);
-  } catch (err) {
-    console.error("[hull] manifest error:", err);
-    res.status(502).json({ error: "registry upstream error — try again" });
-  }
-});
+  app.post("/v1/manifest", async (req, res) => {
+    try {
+      const manifest = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
+      const report = await checkManifest("npm", manifest);
+      record(report.results);
+      res.json(report);
+    } catch (err) {
+      console.error("[hull] manifest error:", err);
+      res.status(502).json({ error: "registry upstream error — try again" });
+    }
+  });
 
-app.get("/health", (_req, res) => res.json({ ok: true, corpus: corpusSize }));
-app.get("/stats", (_req, res) => res.json(getStats()));
+  app.get("/health", (_req, res) => res.json({ ok: true, corpus: corpusSize }));
+  app.get("/stats", (_req, res) => res.json(getStats()));
+}
 
-app.listen(PORT, () => {
-  console.log(`[hull] listening on :${PORT}  (payment mode: ${process.env.HULL_PAYMENT_MODE ?? "off"})`);
+main().catch((err) => {
+  console.error("[hull] fatal startup error:", err);
+  process.exit(1);
 });

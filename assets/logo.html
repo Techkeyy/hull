@@ -1,0 +1,52 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; }
+  body { width: 1024px; height: 1024px; overflow: hidden; }
+</style>
+</head>
+<body>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1220"/>
+      <stop offset="100%" stop-color="#101b31"/>
+    </linearGradient>
+    <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#39d98a"/>
+      <stop offset="100%" stop-color="#12b569"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+
+  <!-- water line -->
+  <path d="M0 640 Q 128 616 256 640 T 512 640 T 768 640 T 1024 640 L 1024 1024 L 0 1024 Z"
+        fill="#0a2540" opacity="0.85"/>
+  <path d="M0 660 Q 128 636 256 660 T 512 660 T 768 660 T 1024 660"
+        fill="none" stroke="#1e4976" stroke-width="6" opacity="0.7"/>
+
+  <!-- ship hull: the protective shell -->
+  <path d="M192 560 L 832 560 L 744 800 Q 512 856 280 800 Z" fill="url(#hull)"/>
+  <path d="M192 560 L 832 560 L 812 616 L 212 616 Z" fill="#0b1220" opacity="0.25"/>
+
+  <!-- shield/checkmark on the hull -->
+  <path d="M512 400 L 620 448 L 620 560 Q 620 648 512 692 Q 404 648 404 560 L 404 448 Z"
+        fill="#0b1220" stroke="#39d98a" stroke-width="18"/>
+  <path d="M462 556 L 502 596 L 574 496" fill="none" stroke="#39d98a"
+        stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- mast lights: verdict dots -->
+  <circle cx="336" cy="300" r="26" fill="#39d98a"/>
+  <circle cx="512" cy="252" r="26" fill="#ffc53d"/>
+  <circle cx="688" cy="300" r="26" fill="#ff5c5c"/>
+
+  <!-- wordmark -->
+  <text x="512" y="948" text-anchor="middle"
+        font-family="Segoe UI, Arial, sans-serif" font-weight="800" font-size="120"
+        letter-spacing="30" fill="#e8f0fe">HULL</text>
+</svg>
+</body>
+</html>
