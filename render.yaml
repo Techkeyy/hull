@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: hull
+    runtime: node
+    plan: starter
+    region: singapore
+    branch: main
+    buildCommand: npm ci --no-audit --no-fund
+    startCommand: npx tsx src/server.ts
+    healthCheckPath: /health
+    envVars:
+      - key: HULL_PAYMENT_MODE
+        value: "on"
+      - key: HULL_PAY_TO
+        value: "0x9055a8b5a712e77424e7762ad00eb61c07c71b41"
+      - key: HULL_PRICE_CHECK
+        value: "20000"
+      - key: HULL_PRICE_AUDIT
+        value: "200000"
+      # Secrets — set in the Render dashboard, NOT here:
+      - key: OKX_API_KEY
+        sync: false
+      - key: OKX_SECRET_KEY
+        sync: false
+      - key: OKX_PASSPHRASE
+        sync: false
