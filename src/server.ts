@@ -13,6 +13,13 @@ try {
   // no .env — env comes from the host
 }
 
+// A transient facilitator/network failure inside the payment middleware can
+// surface as a floating promise rejection. Log and stay alive rather than
+// letting one bad request take down health checks and the free tier.
+process.on("unhandledRejection", (reason) => {
+  console.error("[hull] unhandledRejection (kept alive):", reason);
+});
+
 const PORT = Number(process.env.PORT ?? 8402);
 
 const corpusSize = loadCorpus();

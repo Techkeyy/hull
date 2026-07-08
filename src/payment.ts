@@ -68,7 +68,21 @@ export async function buildPaymentGate(): Promise<express.RequestHandler | null>
   });
   const server = new x402ResourceServer(facilitator);
   server.register(XLAYER, new ExactEvmScheme());
-  await server.initialize();
+
+  // Front-load the facilitator handshake so paid requests are fast and don't
+  // trigger the middleware's lazy per-request sync (whose failure surfaces as an
+  // uncatchable floating rejection). Wrapped so an unreachable facilitator at
+  // boot logs a warning instead of killing the process — the process-level
+  // unhandledRejection guard in server.ts backstops the lazy path too.
+  try {
+    await server.initialize();
+    console.log("[hull] facilitator handshake OK — paid routes live");
+  } catch (err) {
+    console.warn(
+      "[hull] facilitator unreachable at boot; paid routes retry on demand:",
+      (err as Error).message,
+    );
+  }
 
   const routes = {
     "/mcp": route(
