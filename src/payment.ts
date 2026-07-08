@@ -87,11 +87,11 @@ export async function buildPaymentGate(): Promise<express.RequestHandler | null>
   const routes = {
     "/mcp": route(
       PRICE_CHECK,
-      "HULL Package Safety Check — pre-install verdict for one npm package: catches hallucinated, typosquatted, and malicious names (slopsquatting) before install.",
+      "HULL Package Safety Check: pre-install verdict for one npm package. Catches hallucinated, typosquatted, and malicious names (slopsquatting) before install.",
     ),
     "/audit/mcp": route(
       PRICE_AUDIT,
-      "HULL Manifest Audit — scan every dependency in a package.json in one call; per-package verdicts plus a pass/warn/fail report card.",
+      "HULL Manifest Audit: scan every dependency in a package.json in one call. Per-package verdicts plus a pass/warn/fail report card.",
     ),
   };
 

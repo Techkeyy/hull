@@ -82,6 +82,9 @@ function buildMcpServer(mode: McpMode): McpServer {
 }
 
 const app = express();
+// Behind Render/most PaaS TLS-terminating proxies: honor X-Forwarded-Proto so
+// the x402 challenge advertises the real https:// resource URL, not http://.
+app.set("trust proxy", true);
 app.use(express.json({ limit: "1mb" }));
 
 async function main(): Promise<void> {
